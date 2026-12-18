@@ -1,0 +1,54 @@
+name: README build
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - 'dark_mode.svg'
+      - 'light_mode.svg'
+      - 'cache/*.txt'
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: 'cache/requirements.txt'
+
+      - name: Install dependencies
+        run: python -m pip install -r cache/requirements.txt
+
+      - name: Update README SVG stats
+        env:
+          ACCESS_TOKEN: ${{ secrets.ACCESS_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          USER_NAME: weirdyousuf
+        run: python today.py
+
+      - name: Commit updated stats
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add dark_mode.svg light_mode.svg cache/
+          if ! git diff --staged --quiet; then
+            git commit -m "Update profile stats"
+            git push
+          else
+            echo "No stat changes to commit"
+          fi
